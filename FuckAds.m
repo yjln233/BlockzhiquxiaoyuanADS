@@ -132,6 +132,15 @@ static void hook_showAdImmediately(id self, SEL _cmd) {
     (void)_cmd;
 }
 
+// Block shake gesture from jumping to other apps
+static void (*orig_sendEvent)(id, SEL, UIEvent *);
+static void hook_sendEvent(id self, SEL _cmd, UIEvent *event) {
+    if (event.type == UIEventTypeMotion && event.subtype == UIEventSubtypeMotionShake) {
+        return;
+    }
+    orig_sendEvent(self, _cmd, event);
+}
+
 __attribute__((constructor))
 static void NoAdInit(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)),
@@ -180,6 +189,11 @@ static void NoAdInit(void) {
                            @selector(showAdImmediately),
                            (IMP)hook_showAdImmediately,
                            (IMP *)&orig_showAdImmediately);
+
+        HookInstanceMethod("UIApplication",
+                           @selector(sendEvent:),
+                           (IMP)hook_sendEvent,
+                           (IMP *)&orig_sendEvent);
 
         NSLog(@"[NoAd] hooks installed");
     });
